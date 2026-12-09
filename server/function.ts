@@ -11,6 +11,7 @@ import { handleShark } from '../src/server/shark'
 import page from './page.generated'
 import migrations from './migrations.generated'
 import sharkPage from './shark.generated'
+import localPages from './local-pages.generated'
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 })
 attachDatabasePool(pool as never)
@@ -40,6 +41,10 @@ const SECURITY = {
 export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
+    const localPage = localPages[url.pathname.replace(/(.)\/$/, '$1')]
+    if (localPage !== undefined && (request.method === 'GET' || request.method === 'HEAD')) {
+      return new Response(request.method === 'HEAD' ? null : localPage, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-robots-tag': 'noindex, nofollow', ...SECURITY } })
+    }
     if (url.pathname.startsWith('/api/shark/')) {
       const res = await handleShark(request, { exec, passcode: process.env.EDIT_PASSCODE ?? '' })
       for (const [k, v] of Object.entries(SECURITY)) res.headers.set(k, v)

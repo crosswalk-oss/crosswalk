@@ -100,6 +100,9 @@ repository secrets:
 Deploy by hand with `EDIT_PASSCODE` in `.env.local` and `npm run deploy`. Without the secrets, the workflow
 only runs the checks. How the data is stored:
 
+Any `server/local-pages/<name>.html` on the deploying machine is served at `/<name>`, unlisted and marked
+for search engines to skip. That folder is gitignored, so those pages never enter this repository.
+
 - A "generation" starts from a full snapshot.
 - Every edit is appended as an ordered change (immer patches).
 - Database triggers refuse any update or delete (`migrations/001_shared_state.sql`).

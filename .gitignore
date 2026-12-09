@@ -7,3 +7,6 @@ artifact
 
 # Neon Function build inputs
 server/*.generated.ts
+
+# Pages served only from the deploying machine; never committed
+server/local-pages/
