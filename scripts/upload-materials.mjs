@@ -1,5 +1,6 @@
 // Upload private materials (a video, slide images) to a running Crosswalk server. They go into its database
 // and are returned only with the passcode. Keep the files themselves OUT of this repository.
+// The same can be done in the app: Configuration → Reference materials, once the passcode is entered.
 //
 //   EDIT_PASSCODE=... node scripts/upload-materials.mjs <server url> <manifest.json>
 //   EDIT_PASSCODE=... node scripts/upload-materials.mjs <server url> --remove <name> [<name> ...]

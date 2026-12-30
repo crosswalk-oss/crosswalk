@@ -174,8 +174,17 @@ export function Callout({ tone = 'info', title, children }: { tone?: 'info' | 'w
 
 // ───────────────────────────── Tabs
 export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: { id: T; label: React.ReactNode; count?: number }[]; value: T; onChange: (t: T) => void; className?: string }) {
+  // The strip scrolls sideways when it has many tabs: keep the open one in view (a deep link can open the last one).
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = strip.current, tab = el?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!el || !tab) return
+    const a = el.getBoundingClientRect(), b = tab.getBoundingClientRect()
+    if (b.left < a.left) el.scrollLeft -= a.left - b.left + 16
+    else if (b.right > a.right) el.scrollLeft += b.right - a.right + 16
+  }, [value, tabs.length])
   return (
-    <div role="tablist" className={cx('scroll-x flex gap-1 border-b border-line', className)}>
+    <div ref={strip} role="tablist" className={cx('scroll-x flex gap-1 border-b border-line', className)}>
       {tabs.map((t) => (
         <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
           className={cx('-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-semibold', value === t.id ? 'border-marker text-ink' : 'border-transparent text-muted hover:text-ink')}>

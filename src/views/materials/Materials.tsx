@@ -1,7 +1,8 @@
-// Private materials: a video and slide decks that are kept in the database, not in the app's code, and are
-// returned by the API only to requests that carry the edit passcode. Without the passcode this page shows
+// Private materials: a video, slide decks and other files that are kept in the database, not in the app's code,
+// and are returned by the API only to requests that carry the edit passcode. Without the passcode this page shows
 // nothing and asks for none of it. Files are fetched in chunks and shown from memory. Each can also be downloaded:
-// the video as it is, a deck as its PowerPoint file when one was uploaded with it.
+// the video as it is, a deck as its PowerPoint file when one was uploaded with it, any other file as it is.
+// They are uploaded from Configuration → Reference materials, or with scripts/upload-materials.mjs.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { data, prefs, type MaterialInfo } from '@/core/data'
 import { useSync } from '@/core/store'
@@ -10,13 +11,12 @@ import { cx } from '@/core/util'
 import { saveFile } from '@/core/download'
 import { Button, Callout, Empty, PageHeader, Panel } from '@/ui/kit'
 import { Icon } from '@/ui/icons'
+import { EXT, KIND, PPTX, keyOf, mb } from './upload'
 
 interface Chapter { at: number; title: string }
 interface Meta { chapters?: Chapter[]; duration?: number; note?: string; fileName?: string }
 export interface Deck { key: string; title: string; slides: MaterialInfo[]; file?: MaterialInfo }
 
-const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-const EXT: Record<string, string> = { 'video/mp4': 'mp4', 'image/png': 'png', 'image/jpeg': 'jpg', [PPTX]: 'pptx' }
 /** The name a downloaded material is saved under: the one given at upload, or its title. */
 export function fileNameOf(m: MaterialInfo): string {
   const given = parseMeta(m).fileName
@@ -27,23 +27,27 @@ export function fileNameOf(m: MaterialInfo): string {
 
 const parseMeta = (m: MaterialInfo): Meta => { try { return JSON.parse(m.meta) as Meta } catch { return {} } }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
-const mb = (bytes: number) => `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`
 
-/** Videos stand alone; images that share the part of their name before "/" form one deck, in order. A PowerPoint file with the same prefix is that deck's download. */
-export function arrange(list: MaterialInfo[]): { videos: MaterialInfo[]; decks: Deck[] } {
+/**
+ * Videos stand alone; images that share the part of their name before "/" form one deck, in order. A PowerPoint file
+ * with the same prefix is that deck's download. Everything else (a PDF, a Word or Excel file, a PowerPoint with no
+ * slides) is a plain file to download.
+ */
+export function arrange(list: MaterialInfo[]): { videos: MaterialInfo[]; decks: Deck[]; files: MaterialInfo[] } {
   const videos = list.filter((m) => m.contentType.startsWith('video/'))
   const decks: Deck[] = []
+  const files: MaterialInfo[] = []
   for (const m of list.filter((x) => x.contentType.startsWith('image/'))) {
-    const key = m.name.includes('/') ? m.name.slice(0, m.name.indexOf('/')) : m.name
+    const key = keyOf(m.name)
     const d = decks.find((x) => x.key === key)
     if (d) d.slides.push(m); else decks.push({ key, title: m.title || key, slides: [m] })
   }
   for (const d of decks) d.slides.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
-  for (const f of list.filter((x) => x.contentType === PPTX)) {
-    const d = decks.find((x) => x.key === (f.name.includes('/') ? f.name.slice(0, f.name.indexOf('/')) : f.name))
-    if (d) d.file = f
+  for (const f of list.filter((x) => !x.contentType.startsWith('video/') && !x.contentType.startsWith('image/'))) {
+    const d = f.contentType === PPTX ? decks.find((x) => x.key === keyOf(f.name)) : undefined
+    if (d && !d.file) d.file = f; else files.push(f)
   }
-  return { videos, decks }
+  return { videos, decks, files }
 }
 
 // Files already fetched in this tab, by material id, so going back to a slide or replaying costs nothing.
@@ -92,19 +96,21 @@ export default function Materials({ onUnlock }: { onUnlock: () => void }) {
     else { forget(); setList(null) }
   }, [unlocked, load])
 
-  const { videos, decks } = useMemo(() => arrange(Array.isArray(list) ? list : []), [list])
+  const { videos, decks, files } = useMemo(() => arrange(Array.isArray(list) ? list : []), [list])
 
   if (!unlocked) return <Locked shared={sync.mode === 'shared'} editable={sync.editable} onUnlock={onUnlock} />
 
   return (
     <div>
-      <PageHeader eyebrow="Passcode only" title="Reference materials" subtitle="Shown only with the passcode. These files are kept in the database, not in the app's code, and are not part of the offline copy." />
+      <PageHeader eyebrow="Passcode only" title="Reference materials" subtitle="Shown only with the passcode. These files are kept in the database, not in the app's code, and are not part of the offline copy."
+        actions={<a href="#admin-materials" className="text-[12.5px] font-semibold text-link">Upload or remove files</a>} />
       {list === null && <div className="py-10 text-center text-[13px] text-muted">Loading…</div>}
       {list === 'failed' && <Callout tone="warn" title="Couldn't load the materials">The server did not return them. <button type="button" className="font-semibold text-link" onClick={() => void load()}>Try again</button></Callout>}
-      {Array.isArray(list) && !list.length && <Empty title="Nothing here yet">No materials have been uploaded.</Empty>}
+      {Array.isArray(list) && !list.length && <Empty title="Nothing here yet" action={<a href="#admin-materials" className="text-[13px] font-semibold text-link">Upload a file</a>}>No materials have been uploaded.</Empty>}
       <div className="flex flex-col gap-4">
         {videos.map((v) => <VideoPanel key={v.id} m={v} />)}
         {decks.map((d) => <DeckPanel key={d.key + ':' + d.slides.map((s) => s.id).join(',') + ':' + (d.file?.id ?? '')} deck={d} />)}
+        {!!files.length && <FilesPanel files={files} />}
       </div>
     </div>
   )
@@ -138,6 +144,25 @@ function DownloadButton({ m, label }: { m: MaterialInfo; label: string }) {
     <Button size="sm" variant="secondary" onClick={() => void go()} disabled={progress !== null} title={`${fileNameOf(m)} · ${mb(m.bytes)}`}>
       {progress !== null ? `Preparing… ${Math.round(progress * 100)}%` : failed ? `${label} (try again)` : label}
     </Button>
+  )
+}
+
+/** Files with no viewer of their own: each is listed with what it is and a download button. */
+function FilesPanel({ files }: { files: MaterialInfo[] }) {
+  return (
+    <Panel title="Other files" subtitle={`${files.length} file${files.length === 1 ? '' : 's'} to download`} pad={false}>
+      <ul>
+        {files.map((f, i) => (
+          <li key={f.id} className={cx('flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5', i > 0 && 'border-t border-line')}>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-semibold">{f.title || fileNameOf(f)}</div>
+              <div className="break-all text-[12px] text-muted">{[KIND[f.contentType] ?? 'File', fileNameOf(f), mb(f.bytes)].join(' · ')}</div>
+            </div>
+            <DownloadButton m={f} label="Download" />
+          </li>
+        ))}
+      </ul>
+    </Panel>
   )
 }
 

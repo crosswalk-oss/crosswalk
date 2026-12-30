@@ -61,6 +61,18 @@ export function sharedDataAccess(): DataAccess {
       const r = await call(`materials/chunk?id=${id}&idx=${idx}`, {}, passcode)
       return r && r.ok ? await r.arrayBuffer() : null
     },
+    async startMaterial(passcode, m) {
+      const r = await ok<{ id: number }>(await call('materials', { method: 'POST', body: JSON.stringify(m) }, passcode))
+      return r?.id ?? null
+    },
+    async addMaterialChunk(passcode, id, idx, dataB64) {
+      const r = await ok<{ complete: boolean }>(await call('materials/chunk', { method: 'POST', body: JSON.stringify({ id, idx, data: dataB64 }) }, passcode))
+      return r ? !!r.complete : null
+    },
+    async deleteMaterial(passcode, name) {
+      const r = await ok<{ removed: number }>(await call('materials?name=' + encodeURIComponent(name), { method: 'DELETE' }, passcode))
+      return r ? r.removed : null
+    },
     getPref(key) {
       try { const v = storage()?.getItem(key); if (v != null) return v } catch { /* blocked */ }
       return mem.get(key) ?? null

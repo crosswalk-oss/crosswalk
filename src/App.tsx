@@ -111,7 +111,7 @@ export default function App() {
       case 'field': return features?.fieldTailboard ? <FieldMode /> : <PhaseTwo name="Field tailboard" />
       case 'inbox': return <Inbox />
       case 'workflows': return <Catalog />
-      case 'admin': return <Admin />
+      case 'admin': return <Admin onUnlock={() => setUnlockOpen(true)} />
       case 'audit': return <Audit />
       case 'forecast': return <ForecastCycle />
       case 'map': return <MapPage />
@@ -121,7 +121,7 @@ export default function App() {
       case 'filing': return <RecordsFiling />
       default:
         if (isMessagesView(route.view)) return <Messages view={route.view} />
-        if (route.view.startsWith('admin-')) return <Admin id={route.view.slice(6)} />
+        if (route.view.startsWith('admin-')) return <Admin id={route.view.slice(6)} onUnlock={() => setUnlockOpen(true)} />
         return <Portfolio />
     }
   })()
