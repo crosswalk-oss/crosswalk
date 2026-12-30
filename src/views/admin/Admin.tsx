@@ -1,6 +1,6 @@
 // Configuration console: how an administrator tailors Crosswalk for a utility.
 import { useEffect, useState } from 'react'
-import { useStore } from '@/core/store'
+import { useStore, useSync } from '@/core/store'
 import { fmtDateTime } from '@/core/util'
 import { PageHeader, Tabs } from '@/ui/kit'
 import Templates from './Templates'
@@ -22,17 +22,19 @@ import Modules from './Modules'
 import AllocationSettingsTab from './AllocationSettings'
 import RecordsSettingsTab from './RecordsSettings'
 import RedactionSettingsTab from './RedactionSettings'
+import ReferenceMaterials from './ReferenceMaterials'
 import { taggedCount } from '@/core/engine/redaction'
 import { lsGet, lsSet } from './common'
 
-type Tab = 'templates' | 'allocation' | 'records' | 'redaction' | 'programs' | 'cbs' | 'wbs' | 'lines' | 'sap' | 'profiles' | 'quick' | 'info' | 'gis' | 'ai' | 'libraries' | 'fields' | 'people' | 'data' | 'notify' | 'modules'
+type Tab = 'templates' | 'allocation' | 'records' | 'redaction' | 'programs' | 'cbs' | 'wbs' | 'lines' | 'sap' | 'profiles' | 'quick' | 'info' | 'gis' | 'ai' | 'libraries' | 'fields' | 'people' | 'data' | 'notify' | 'modules' | 'materials'
 const CONFIG_ENTITIES = ['gis', 'forecast-line', 'sap-mapping', 'spread-profile', 'historical-cost', 'quick-estimate', 'wbs', 'info-field', 'template', 'program', 'funding', 'doa', 'cost-category', 'settings', 'risk-library', 'hazard-library', 'person', 'role', 'data', 'capital-allocation', 'records-settings']
 
 /** Deep link to a Configuration tab, e.g. adminHref('notify') → #admin-notify. */
 export const adminHref = (tab: Tab) => `#admin-${tab}`
 
-export default function Admin({ id }: { projectId?: string; id?: string }) {
+export default function Admin({ id, onUnlock }: { projectId?: string; id?: string; onUnlock?: () => void }) {
   const s = useStore()
+  const sync = useSync()
   const [tab, setTabState] = useState<Tab>(() => (id as Tab) || lsGet<Tab>('crosswalk:admin-tab', 'templates'))
   const setTab = (t: Tab) => { setTabState(t); lsSet('crosswalk:admin-tab', t) }
   useEffect(() => { if (id) setTab(id as Tab) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,6 +61,8 @@ export default function Admin({ id }: { projectId?: string; id?: string }) {
     { id: 'fields', label: 'Custom fields', count: s.settings.fieldDefs.length },
     { id: 'people', label: 'People & roles', count: s.people.length },
     { id: 'data', label: 'Data' },
+    // Like the page itself, this tab is listed only once the passcode is in (a direct link still shows its prompt).
+    ...(sync.mode === 'shared' && sync.canEdit ? [{ id: 'materials' as Tab, label: 'Reference materials' }] : []),
   ]
   return (
     <div>
@@ -86,6 +90,7 @@ export default function Admin({ id }: { projectId?: string; id?: string }) {
       {tab === 'fields' && <CustomFields />}
       {tab === 'people' && <PeopleTab />}
       {tab === 'data' && <DataTab />}
+      {tab === 'materials' && <ReferenceMaterials onUnlock={onUnlock} />}
     </div>
   )
 }
