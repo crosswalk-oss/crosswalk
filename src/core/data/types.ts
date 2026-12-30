@@ -29,6 +29,12 @@ export interface DataAccess {
   listMaterials(passcode: string): Promise<MaterialInfo[] | null>
   /** One chunk of a material's bytes. */
   materialChunk(passcode: string, id: number, idx: number): Promise<ArrayBuffer | null>
+  /** Start uploading a private material. Returns its id, or null when it is refused or the API can't be reached. */
+  startMaterial(passcode: string, m: { name: string; title: string; contentType: string; bytes: number; chunks: number; sort: number; meta: Record<string, unknown>; actor: string }): Promise<number | null>
+  /** Send one chunk as base64. Returns whether the upload is now complete, or null when the chunk was not stored. */
+  addMaterialChunk(passcode: string, id: number, idx: number, dataB64: string): Promise<boolean | null>
+  /** Remove every upload with this name for good. Returns how many were removed, or null when it failed. */
+  deleteMaterial(passcode: string, name: string): Promise<number | null>
   /** Small per-user UI preferences (last tab, filters, passcode). Raw string values, kept in this browser. */
   getPref(key: string): string | null
   setPref(key: string, value: string): void

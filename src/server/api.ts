@@ -10,7 +10,8 @@
 //   POST /api/generation { schema, reason, actor, stateGz }              → { generation }  (first edit, or "Reset demo data")
 //
 //
-// Private materials (a video, slide images): every one of these needs the passcode, reads included.
+// Private materials (a video, slide images, a PowerPoint, PDF, Word or Excel file): every one of these needs the
+// passcode, reads included. The script scripts/upload-materials.mjs and the Configuration screen both use them.
 //   GET    /api/materials                      → { materials: [{ id, name, title, contentType, bytes, chunks, sort, meta, uploadedAt }] }
 //   GET    /api/materials/chunk?id=I&idx=N     → the chunk's bytes
 //   POST   /api/materials       { name, title, contentType, bytes, chunks, sort, meta, actor }  → { id }
@@ -27,7 +28,10 @@ const MAX_CHANGE_BYTES = 2_000_000
 const MAX_SNAPSHOT_BYTES = 8_000_000
 const MAX_MATERIAL_CHUNK_CHARS = 1_400_000 // base64 of about 1 MB
 const MAX_MATERIAL_CHUNKS = 80
-const MATERIAL_TYPES = new Set(['video/mp4', 'image/png', 'image/jpeg', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'])
+const MATERIAL_TYPES = new Set(['video/mp4', 'image/png', 'image/jpeg', 'application/pdf',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
 const MATERIAL_NAME = /^[a-z0-9][a-z0-9/_-]{0,79}$/
 
 const json = (body: unknown, status = 200) =>
